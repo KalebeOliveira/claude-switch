@@ -1,0 +1,33 @@
+{
+  "name": "claude-switch",
+  "version": "0.1.0",
+  "description": "Switch between multiple Claude Code accounts using isolated config directories (CLAUDE_CONFIG_DIR).",
+  "type": "module",
+  "bin": {
+    "claude-switch": "dist/src/cli.js",
+    "ccs": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test \"dist/test/*.test.js\"",
+    "prepare": "tsc"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "cli",
+    "accounts",
+    "profiles"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
