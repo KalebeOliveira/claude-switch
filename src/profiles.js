@@ -2,6 +2,32 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+/**
+ * @typedef {object} Paths
+ * @property {string} home User home directory.
+ * @property {string} toolHome Where claude-switch keeps its registry and the profiles it creates.
+ * @property {string} registry
+ * @property {string} profilesDir
+ * @property {string} defaultConfigDir Claude Code's own default config directory (~/.claude).
+ *
+ * @typedef {object} Profile
+ * @property {string} name
+ * @property {string} dir
+ * @property {boolean} isDefault
+ *
+ * @typedef {object} Account
+ * @property {string} email
+ * @property {string} [organization]
+ *
+ * @typedef {'linked' | 'already-linked' | 'exists' | 'missing-source'} LinkStatus
+ *
+ * @typedef {object} LinkResult
+ * @property {string} item
+ * @property {LinkStatus} status
+ *
+ * @typedef {{ profiles: Record<string, { dir: string }> }} Registry
+ */
+
 export const DEFAULT_PROFILE = 'default';
 
 /** Items of the default config directory that are safe to share between accounts. */
@@ -11,43 +37,12 @@ const NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i;
 
 export class UsageError extends Error {}
 
-export interface Paths {
-  /** User home directory. */
-  home: string;
-  /** Where claude-switch keeps its registry and the profiles it creates. */
-  toolHome: string;
-  registry: string;
-  profilesDir: string;
-  /** Claude Code's own default config directory (~/.claude). */
-  defaultConfigDir: string;
-}
-
-export interface Profile {
-  name: string;
-  dir: string;
-  isDefault: boolean;
-}
-
-export interface Account {
-  email?: string;
-  organization?: string;
-}
-
-export type LinkStatus = 'linked' | 'already-linked' | 'exists' | 'missing-source';
-
-export interface LinkResult {
-  item: string;
-  status: LinkStatus;
-}
-
-interface Registry {
-  profiles: Record<string, { dir: string }>;
-}
-
-export function resolvePaths(
-  env: NodeJS.ProcessEnv = process.env,
-  home: string = os.homedir(),
-): Paths {
+/**
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {string} [home]
+ * @returns {Paths}
+ */
+export function resolvePaths(env = process.env, home = os.homedir()) {
   const toolHome = env.CLAUDE_SWITCH_HOME
     ? path.resolve(env.CLAUDE_SWITCH_HOME)
     : path.join(home, '.claude-switch');
@@ -60,34 +55,47 @@ export function resolvePaths(
   };
 }
 
-function loadRegistry(paths: Paths): Registry {
-  let raw: string;
+/**
+ * @param {Paths} paths
+ * @returns {Registry}
+ */
+function loadRegistry(paths) {
+  let raw;
   try {
     raw = fs.readFileSync(paths.registry, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { profiles: {} };
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return { profiles: {} };
     throw error;
   }
   try {
-    const parsed = JSON.parse(raw) as Partial<Registry>;
+    const parsed = /** @type {Partial<Registry>} */ (JSON.parse(raw));
     return { profiles: parsed.profiles ?? {} };
   } catch {
     throw new Error(`Registry file is not valid JSON: ${paths.registry}`);
   }
 }
 
-function saveRegistry(paths: Paths, registry: Registry): void {
+/**
+ * @param {Paths} paths
+ * @param {Registry} registry
+ */
+function saveRegistry(paths, registry) {
   fs.mkdirSync(paths.toolHome, { recursive: true });
   const tmp = `${paths.registry}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(registry, null, 2)}\n`);
   fs.renameSync(tmp, paths.registry);
 }
 
-function defaultProfile(paths: Paths): Profile {
+/**
+ * @param {Paths} paths
+ * @returns {Profile}
+ */
+function defaultProfile(paths) {
   return { name: DEFAULT_PROFILE, dir: paths.defaultConfigDir, isDefault: true };
 }
 
-export function validateName(name: string): void {
+/** @param {string} name */
+export function validateName(name) {
   if (!NAME_PATTERN.test(name)) {
     throw new UsageError(
       `Invalid profile name "${name}". Use letters, digits, "-" and "_", starting with a letter or digit.`,
@@ -98,7 +106,11 @@ export function validateName(name: string): void {
   }
 }
 
-export function listProfiles(paths: Paths): Profile[] {
+/**
+ * @param {Paths} paths
+ * @returns {Profile[]}
+ */
+export function listProfiles(paths) {
   const registry = loadRegistry(paths);
   const named = Object.entries(registry.profiles)
     .map(([name, entry]) => ({ name, dir: entry.dir, isDefault: false }))
@@ -106,7 +118,12 @@ export function listProfiles(paths: Paths): Profile[] {
   return [defaultProfile(paths), ...named];
 }
 
-export function getProfile(paths: Paths, name: string): Profile {
+/**
+ * @param {Paths} paths
+ * @param {string} name
+ * @returns {Profile}
+ */
+export function getProfile(paths, name) {
   const profile = listProfiles(paths).find((candidate) => candidate.name === name);
   if (!profile) {
     throw new UsageError(`Unknown profile "${name}". Run "claude-switch list" to see the available ones.`);
@@ -114,7 +131,13 @@ export function getProfile(paths: Paths, name: string): Profile {
   return profile;
 }
 
-export function addProfile(paths: Paths, name: string, dir?: string): Profile {
+/**
+ * @param {Paths} paths
+ * @param {string} name
+ * @param {string} [dir]
+ * @returns {Profile}
+ */
+export function addProfile(paths, name, dir) {
   validateName(name);
   const registry = loadRegistry(paths);
   if (registry.profiles[name]) {
@@ -134,7 +157,13 @@ export function addProfile(paths: Paths, name: string, dir?: string): Profile {
   return { name, dir: target, isDefault: false };
 }
 
-export function removeProfile(paths: Paths, name: string, purge: boolean): Profile {
+/**
+ * @param {Paths} paths
+ * @param {string} name
+ * @param {boolean} purge Also delete the profile directory.
+ * @returns {Profile}
+ */
+export function removeProfile(paths, name, purge) {
   const profile = getProfile(paths, name);
   if (profile.isDefault) {
     throw new UsageError(`The "${DEFAULT_PROFILE}" profile cannot be removed.`);
@@ -151,25 +180,33 @@ export function removeProfile(paths: Paths, name: string, purge: boolean): Profi
 /**
  * Reads the account Claude Code recorded for a profile. With CLAUDE_CONFIG_DIR set,
  * Claude Code keeps `.claude.json` inside that directory; without it, in the home directory.
+ *
+ * @param {Paths} paths
+ * @param {Profile} profile
+ * @returns {Account | null}
  */
-export function accountOf(paths: Paths, profile: Profile): Account | null {
+export function accountOf(paths, profile) {
   const file = profile.isDefault
     ? path.join(paths.home, '.claude.json')
     : path.join(profile.dir, '.claude.json');
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-      oauthAccount?: { emailAddress?: string; organizationName?: string };
-    };
-    const account = parsed.oauthAccount;
-    if (!account?.emailAddress) return null;
+    const account = JSON.parse(fs.readFileSync(file, 'utf8')).oauthAccount;
+    if (typeof account?.emailAddress !== 'string') return null;
     return { email: account.emailAddress, organization: account.organizationName };
   } catch {
     return null;
   }
 }
 
-/** Symlinks items from the default config directory into a profile, never overwriting. */
-export function linkShared(paths: Paths, profile: Profile, items: string[]): LinkResult[] {
+/**
+ * Symlinks items from the default config directory into a profile, never overwriting.
+ *
+ * @param {Paths} paths
+ * @param {Profile} profile
+ * @param {string[]} items
+ * @returns {LinkResult[]}
+ */
+export function linkShared(paths, profile, items) {
   if (profile.isDefault) {
     throw new UsageError(`The "${DEFAULT_PROFILE}" profile is the source of shared items.`);
   }
@@ -179,20 +216,25 @@ export function linkShared(paths: Paths, profile: Profile, items: string[]): Lin
     }
     const source = path.join(paths.defaultConfigDir, item);
     const target = path.join(profile.dir, item);
-    if (!fs.existsSync(source)) return { item, status: 'missing-source' as const };
+    if (!fs.existsSync(source)) return { item, status: 'missing-source' };
 
     const existing = fs.lstatSync(target, { throwIfNoEntry: false });
     if (existing) {
       const sameLink = existing.isSymbolicLink() && fs.readlinkSync(target) === source;
-      return { item, status: sameLink ? ('already-linked' as const) : ('exists' as const) };
+      return { item, status: sameLink ? 'already-linked' : 'exists' };
     }
     fs.symlinkSync(source, target);
-    return { item, status: 'linked' as const };
+    return { item, status: 'linked' };
   });
 }
 
-/** Expands a comma-separated list, where "defaults" stands for DEFAULT_SHARED. */
-export function parseShareList(value: string): string[] {
+/**
+ * Expands a comma-separated list, where "defaults" stands for DEFAULT_SHARED.
+ *
+ * @param {string} value
+ * @returns {string[]}
+ */
+export function parseShareList(value) {
   const items = value
     .split(',')
     .map((item) => item.trim())
@@ -201,8 +243,14 @@ export function parseShareList(value: string): string[] {
   return [...new Set(items)];
 }
 
-/** The profile selected by the current environment. */
-export function currentProfile(paths: Paths, env: NodeJS.ProcessEnv = process.env): Profile | null {
+/**
+ * The profile selected by the current environment.
+ *
+ * @param {Paths} paths
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Profile | null}
+ */
+export function currentProfile(paths, env = process.env) {
   const configured = env.CLAUDE_CONFIG_DIR;
   if (!configured) return defaultProfile(paths);
   const resolved = path.resolve(configured);
@@ -212,25 +260,35 @@ export function currentProfile(paths: Paths, env: NodeJS.ProcessEnv = process.en
 /**
  * Environment for launching Claude Code under a profile. The default profile must run
  * with CLAUDE_CONFIG_DIR unset: setting it to ~/.claude changes where state is read from.
+ *
+ * @param {Profile} profile
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {NodeJS.ProcessEnv}
  */
-export function envFor(profile: Profile, env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export function envFor(profile, env = process.env) {
   const next = { ...env };
   if (profile.isDefault) delete next.CLAUDE_CONFIG_DIR;
   else next.CLAUDE_CONFIG_DIR = profile.dir;
   return next;
 }
 
-export function shellQuote(value: string): string {
+/** @param {string} value */
+export function shellQuote(value) {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
-export function exportLine(profile: Profile): string {
+/** @param {Profile} profile */
+export function exportLine(profile) {
   return profile.isDefault
     ? 'unset CLAUDE_CONFIG_DIR'
     : `export CLAUDE_CONFIG_DIR=${shellQuote(profile.dir)}`;
 }
 
-export function aliasLines(profiles: Profile[]): string[] {
+/**
+ * @param {Profile[]} profiles
+ * @returns {string[]}
+ */
+export function aliasLines(profiles) {
   return profiles
     .filter((profile) => !profile.isDefault)
     .map((profile) => {

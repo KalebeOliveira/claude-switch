@@ -14,13 +14,20 @@ Referência: [Log in with multiple accounts](https://code.claude.com/docs/en/aut
 Requer Node.js 20 ou superior e o Claude Code instalado.
 
 ```bash
-git clone git@github.com:KalebeOliveira/claude-switch.git
-cd claude-switch
-npm install
-npm link
+npm install -g github:KalebeOliveira/claude-switch
 ```
 
-Isso instala os comandos `claude-switch` e `ccs` (atalho).
+Isso instala os comandos `claude-switch` e `ccs` (atalho). Não há etapa de build nem
+dependências de runtime.
+
+Para testar sem instalar:
+
+```bash
+npx github:KalebeOliveira/claude-switch list
+```
+
+Para atualizar, rode o mesmo `npm install -g` de novo. Para remover:
+`npm uninstall -g claude-switch`.
 
 ## Uso rápido
 
@@ -98,9 +105,16 @@ para o diretório do perfil `default`.
 
 ## Desenvolvimento
 
+O código é JavaScript puro (ES modules) com tipos em JSDoc, então roda direto do
+repositório, sem compilar.
+
 ```bash
-npm test        # compila e roda os testes
-npm run build   # só compila para dist/
+git clone git@github.com:KalebeOliveira/claude-switch.git
+cd claude-switch
+npm install         # só dependências de desenvolvimento
+npm link            # usa a sua cópia local como `claude-switch` e `ccs`
+npm test            # roda os testes
+npm run typecheck   # checa os tipos JSDoc com o TypeScript
 ```
 
 Variáveis úteis: `CLAUDE_SWITCH_HOME` (onde ficam os perfis, padrão `~/.claude-switch`)

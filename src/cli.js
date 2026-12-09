@@ -15,10 +15,13 @@ import {
   parseShareList,
   removeProfile,
   resolvePaths,
-  type LinkResult,
-  type Paths,
-  type Profile,
 } from './profiles.js';
+
+/**
+ * @typedef {import('./profiles.js').Paths} Paths
+ * @typedef {import('./profiles.js').Profile} Profile
+ * @typedef {import('./profiles.js').LinkResult} LinkResult
+ */
 
 const HELP = `claude-switch — switch between Claude Code accounts
 
@@ -55,7 +58,12 @@ Environment:
   CLAUDE_SWITCH_BIN    Claude Code executable (default: claude)
 `;
 
-function takeOption(args: string[], flag: string): string | undefined {
+/**
+ * @param {string[]} args
+ * @param {string} flag
+ * @returns {string | undefined}
+ */
+function takeOption(args, flag) {
   const index = args.indexOf(flag);
   if (index === -1) return undefined;
   const value = args[index + 1];
@@ -66,40 +74,61 @@ function takeOption(args: string[], flag: string): string | undefined {
   return value;
 }
 
-function takeFlag(args: string[], flag: string): boolean {
+/**
+ * @param {string[]} args
+ * @param {string} flag
+ */
+function takeFlag(args, flag) {
   const index = args.indexOf(flag);
   if (index === -1) return false;
   args.splice(index, 1);
   return true;
 }
 
-function requireName(args: string[], command: string): string {
+/**
+ * @param {string[]} args
+ * @param {string} command
+ */
+function requireName(args, command) {
   const name = args.shift();
   if (!name) throw new UsageError(`Missing profile name. Usage: claude-switch ${command} <name>`);
   return name;
 }
 
-function rejectExtra(args: string[]): void {
+/** @param {string[]} args */
+function rejectExtra(args) {
   if (args.length > 0) throw new UsageError(`Unexpected argument: ${args[0]}`);
 }
 
-function describeAccount(paths: Paths, profile: Profile): string {
+/**
+ * @param {Paths} paths
+ * @param {Profile} profile
+ */
+function describeAccount(paths, profile) {
   const account = accountOf(paths, profile);
   if (!account) return 'not logged in';
-  return account.organization ? `${account.email} (${account.organization})` : `${account.email}`;
+  return account.organization ? `${account.email} (${account.organization})` : account.email;
 }
 
-function reportLinks(results: LinkResult[]): void {
-  const messages: Record<LinkResult['status'], string> = {
-    linked: 'linked',
-    'already-linked': 'already linked',
-    exists: 'skipped, already exists in the profile',
-    'missing-source': 'skipped, not found in ~/.claude',
-  };
-  for (const result of results) console.log(`  ${result.item}: ${messages[result.status]}`);
+/** @type {Record<LinkResult['status'], string>} */
+const LINK_MESSAGES = {
+  linked: 'linked',
+  'already-linked': 'already linked',
+  exists: 'skipped, already exists in the profile',
+  'missing-source': 'skipped, not found in ~/.claude',
+};
+
+/** @param {LinkResult[]} results */
+function reportLinks(results) {
+  for (const result of results) console.log(`  ${result.item}: ${LINK_MESSAGES[result.status]}`);
 }
 
-function runClaude(profile: Profile, args: string[]): Promise<number> {
+/**
+ * @param {Profile} profile
+ * @param {string[]} args
+ * @returns {Promise<number>}
+ */
+function runClaude(profile, args) {
   const binary = process.env.CLAUDE_SWITCH_BIN || 'claude';
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { stdio: 'inherit', env: envFor(profile) });
@@ -108,9 +137,9 @@ function runClaude(profile: Profile, args: string[]): Promise<number> {
     process.on('SIGINT', ignore);
     const forward = () => child.kill('SIGTERM');
     process.on('SIGTERM', forward);
-    child.on('error', (error: NodeJS.ErrnoException) => {
+    child.on('error', (error) => {
       reject(
-        error.code === 'ENOENT'
+        /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT'
           ? new Error(`Could not find "${binary}" in PATH. Install Claude Code or set CLAUDE_SWITCH_BIN.`)
           : error,
       );
@@ -123,7 +152,11 @@ function runClaude(profile: Profile, args: string[]): Promise<number> {
   });
 }
 
-async function main(argv: string[]): Promise<number> {
+/**
+ * @param {string[]} argv
+ * @returns {Promise<number>}
+ */
+async function main(argv) {
   const paths = resolvePaths();
   const [command, ...args] = argv;
 
@@ -224,7 +257,7 @@ main(process.argv.slice(2)).then(
   (code) => {
     process.exitCode = code;
   },
-  (error: unknown) => {
+  (error) => {
     console.error(`claude-switch: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = error instanceof UsageError ? 2 : 1;
   },

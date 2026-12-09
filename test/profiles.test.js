@@ -18,10 +18,9 @@ import {
   removeProfile,
   resolvePaths,
   shellQuote,
-  type Paths,
 } from '../src/profiles.js';
 
-let paths: Paths;
+let paths;
 
 beforeEach(() => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-switch-'));
@@ -90,9 +89,9 @@ describe('accounts', () => {
 
   it('reads the default account from the home directory', () => {
     const [profile] = listProfiles(paths);
-    assert.equal(accountOf(paths, profile!), null);
+    assert.equal(accountOf(paths, profile), null);
     fs.writeFileSync(path.join(paths.home, '.claude.json'), JSON.stringify(state));
-    assert.deepEqual(accountOf(paths, profile!), { email: 'a@example.com', organization: 'Acme' });
+    assert.deepEqual(accountOf(paths, profile), { email: 'a@example.com', organization: 'Acme' });
   });
 
   it('reads a named profile account from its own directory', () => {
@@ -142,8 +141,8 @@ describe('shared items', () => {
 describe('shell integration', () => {
   it('unsets CLAUDE_CONFIG_DIR for the default profile', () => {
     const [profile] = listProfiles(paths);
-    assert.equal(envFor(profile!, { CLAUDE_CONFIG_DIR: '/x', KEEP: '1' }).CLAUDE_CONFIG_DIR, undefined);
-    assert.equal(exportLine(profile!), 'unset CLAUDE_CONFIG_DIR');
+    assert.equal(envFor(profile, { CLAUDE_CONFIG_DIR: '/x', KEEP: '1' }).CLAUDE_CONFIG_DIR, undefined);
+    assert.equal(exportLine(profile), 'unset CLAUDE_CONFIG_DIR');
   });
 
   it('points named profiles at their directory', () => {
