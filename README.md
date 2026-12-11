@@ -121,6 +121,11 @@ npm run typecheck   # check the JSDoc types with TypeScript
 Useful variables: `CLAUDE_SWITCH_HOME` (where profiles are kept, default
 `~/.claude-switch`) and `CLAUDE_SWITCH_BIN` (the Claude Code executable, default `claude`).
 
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and
+report security problems as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT
