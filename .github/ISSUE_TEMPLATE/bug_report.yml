@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ccs add work
+        2. ccs run work
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: claude-switch version
+      description: Output of `npm ls -g claude-switch`.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, shell, Node.js version and Claude Code version.
+      placeholder: macOS 15, zsh, Node 22, Claude Code 2.x
+    validations:
+      required: true
